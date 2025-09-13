@@ -32,6 +32,8 @@ const options = {
             department: { type: 'string' },
             salary: { type: 'number' },
             role: { type: 'string', enum: ['admin', 'user'] },
+            image_base64: { type: 'string', description: 'Base64 encoded image data' },
+            image_type: { type: 'string', description: 'MIME type of the image (e.g., image/jpeg, image/png)' },
             created_at: { type: 'string', format: 'date-time' },
             updated_at: { type: 'string', format: 'date-time' },
           },
@@ -55,6 +57,13 @@ const options = {
             department: { type: 'string' },
             salary: { type: 'number' },
             role: { type: 'string', enum: ['admin', 'user'] },
+            image: {
+              type: 'object',
+              properties: {
+                data: { type: 'string', description: 'Base64 encoded image data' },
+                type: { type: 'string', description: 'MIME type of the image (e.g., image/jpeg, image/png)' }
+              }
+            },
           },
         },
         EmployeeCreate: {
@@ -66,7 +75,14 @@ const options = {
             password: { type: 'string' },
             position: { type: 'string' },
             department: { type: 'string' },
-            salary: { type: 'number' }
+            salary: { type: 'number' },
+            image: {
+              type: 'object',
+              properties: {
+                data: { type: 'string', description: 'Base64 encoded image data' },
+                type: { type: 'string', description: 'MIME type of the image (e.g., image/jpeg, image/png)' }
+              }
+            }
           }
         },
         EmployeeUpdate: {
@@ -75,7 +91,14 @@ const options = {
             name: { type: 'string' },
             position: { type: 'string' },
             department: { type: 'string' },
-            salary: { type: 'number' }
+            salary: { type: 'number' },
+            image: {
+              type: 'object',
+              properties: {
+                data: { type: 'string', description: 'Base64 encoded image data' },
+                type: { type: 'string', description: 'MIME type of the image (e.g., image/jpeg, image/png)' }
+              }
+            }
           },
         },
         Error: {
@@ -99,7 +122,36 @@ const options = {
             },
           },
           responses: {
-            200: { description: 'OK' },
+            200: { 
+              description: 'OK',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          token: { type: 'string', description: 'JWT token' },
+                          user: {
+                            type: 'object',
+                            properties: {
+                              id: { type: 'integer' },
+                              name: { type: 'string' },
+                              email: { type: 'string', format: 'email' },
+                              role: { type: 'string', enum: ['admin', 'user'] },
+                              image_base64: { type: 'string', description: 'Base64 encoded image data' },
+                              image_type: { type: 'string', description: 'MIME type of the image' }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
             401: { description: 'Invalid credentials', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
           },
         },
@@ -168,7 +220,21 @@ const options = {
           requestBody: {
             required: true,
             content: {
-              'application/json': { schema: { $ref: '#/components/schemas/EmployeeCreate' } },
+              'application/json': { 
+                schema: { $ref: '#/components/schemas/EmployeeCreate' },
+                example: {
+                  name: "John Doe",
+                  email: "john@example.com",
+                  password: "password123",
+                  position: "Developer",
+                  department: "IT",
+                  salary: 50000,
+                  image: {
+                    data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+                    type: "image/png"
+                  }
+                }
+              },
             },
           },
           responses: { 201: { description: 'Created' }, 403: { description: 'Forbidden' } },
@@ -185,7 +251,24 @@ const options = {
           tags: ['Employees'],
           summary: 'Update employee (admin only)',
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
-          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/EmployeeUpdate' } } } },
+          requestBody: { 
+            required: true, 
+            content: { 
+              'application/json': { 
+                schema: { $ref: '#/components/schemas/EmployeeUpdate' },
+                example: {
+                  name: "John Doe Updated",
+                  position: "Senior Developer",
+                  department: "Engineering",
+                  salary: 75000,
+                  image: {
+                    data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+                    type: "image/jpeg"
+                  }
+                }
+              } 
+            } 
+          },
           responses: { 200: { description: 'OK' }, 404: { description: 'Not found' }, 403: { description: 'Forbidden' } },
         },
         delete: {

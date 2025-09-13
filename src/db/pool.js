@@ -24,20 +24,49 @@ async function initializeSchema() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    
+    // Create roles table first
     await client.query(`
-      CREATE TABLE IF NOT EXISTS employees (
+      CREATE TABLE IF NOT EXISTS roles (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE
+      );
+    `);
+    
+    // Insert default roles
+    await client.query(`
+      INSERT INTO roles (name) VALUES ('admin'), ('user') 
+      ON CONFLICT (name) DO NOTHING;
+    `);
+    
+    // Create users table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
         id SERIAL PRIMARY KEY,
         name TEXT NOT NULL,
         email TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
-        position TEXT,
-        department TEXT,
-        salary NUMERIC(12,2) DEFAULT 0,
-        role TEXT NOT NULL CHECK (role IN ('admin','user')),
+        role_id INTEGER NOT NULL REFERENCES roles(id),
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
     `);
+    
+    // Create employees table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS employees (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        position TEXT,
+        department TEXT,
+        salary NUMERIC(12,2) DEFAULT 0,
+        image_base64 TEXT,
+        image_type VARCHAR(225),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

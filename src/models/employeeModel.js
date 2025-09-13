@@ -21,6 +21,15 @@ async function findUserById(id) {
   return rows[0] || null;
 }
 
+async function findUserImageByUserId(userId) {
+  const { rows } = await pool.query(`
+    SELECT e.image_base64, e.image_type
+    FROM employees e
+    WHERE e.user_id = $1
+  `, [userId]);
+  return rows[0] || null;
+}
+
 async function createUser({ name, email, passwordHash, roleName }) {
   const { rows } = await pool.query(`
     WITH role_lookup AS (
@@ -36,7 +45,7 @@ async function createUser({ name, email, passwordHash, roleName }) {
 // Employee functions
 async function findById(id) {
   const { rows } = await pool.query(`
-    SELECT e.id, e.position, e.department, e.salary, e.created_at, e.updated_at,
+    SELECT e.id, e.position, e.department, e.salary, e.image_base64, e.image_type, e.created_at, e.updated_at,
            u.email, u.name, r.name as role_name
     FROM employees e
     JOIN users u ON e.user_id = u.id
@@ -48,7 +57,7 @@ async function findById(id) {
 
 async function listAll() {
   const { rows } = await pool.query(`
-    SELECT e.id, u.name, u.email, e.position, e.department, e.salary, r.name as role, e.created_at, e.updated_at
+    SELECT e.id, u.name, u.email, e.position, e.department, e.salary, e.image_base64, e.image_type, r.name as role, e.created_at, e.updated_at
     FROM employees e
     JOIN users u ON e.user_id = u.id
     JOIN roles r ON u.role_id = r.id
@@ -57,7 +66,7 @@ async function listAll() {
   return rows;
 }
 
-async function createEmployee({ name, email, passwordHash, position, department, salary, role }) {
+async function createEmployee({ name, email, passwordHash, position, department, salary, role, imageBase64, imageType }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -76,10 +85,10 @@ async function createEmployee({ name, email, passwordHash, position, department,
     
     // Create employee
     const { rows } = await client.query(`
-      INSERT INTO employees (user_id, position, department, salary)
-      VALUES ($1, $2, $3, $4)
-      RETURNING id, position, department, salary, created_at, updated_at
-    `, [userId, position || null, department || null, salary || 0]);
+      INSERT INTO employees (user_id, position, department, salary, image_base64, image_type)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING id, position, department, salary, image_base64, image_type, created_at, updated_at
+    `, [userId, position || null, department || null, salary || 0, imageBase64 || null, imageType || null]);
     
     await client.query('COMMIT');
     
@@ -98,21 +107,23 @@ async function createEmployee({ name, email, passwordHash, position, department,
   }
 }
 
-async function updateEmployee(id, { name, position, department, salary }) {
+async function updateEmployee(id, { name, position, department, salary, imageBase64, imageType }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     
-    // Update employee
+    // Update employee - handle all fields including explicit nulls
     const { rows } = await client.query(`
       UPDATE employees
-      SET position = COALESCE($2, position),
-          department = COALESCE($3, department),
-          salary = COALESCE($4, salary),
+      SET position = $2,
+          department = $3,
+          salary = $4,
+          image_base64 = $5,
+          image_type = $6,
           updated_at = NOW()
       WHERE id = $1
-      RETURNING user_id, position, department, salary, created_at, updated_at
-    `, [id, position ?? null, department ?? null, salary ?? null]);
+      RETURNING user_id, position, department, salary, image_base64, image_type, created_at, updated_at
+    `, [id, position, department, salary, imageBase64, imageType]);
     
     if (rows.length === 0) {
       await client.query('ROLLBACK');
@@ -171,6 +182,7 @@ async function deleteEmployee(id) {
 module.exports = {
   findUserByEmail,
   findUserById,
+  findUserImageByUserId,
   createUser,
   findById,
   listAll,

@@ -19,10 +19,25 @@ async function getEmployee(req, res, next) {
 
 async function createEmployeeHandler(req, res, next) {
   try {
-    const { name, email, password, position, department, salary } = req.body;
+    const { name, email, password, position, department, salary, image } = req.body;
     if (!name || !email || !password) return res.status(400).json({ error: 'Missing fields' });
     const passwordHash = require('bcryptjs').hashSync(password, 10);
-    const created = await createEmployee({ name, email, passwordHash, position, department, salary, role: 'user' });
+    
+    // Extract image data
+    const imageBase64 = image?.data || null;
+    const imageType = image?.type || null;
+    
+    const created = await createEmployee({ 
+      name, 
+      email, 
+      passwordHash, 
+      position, 
+      department, 
+      salary, 
+      role: 'user',
+      imageBase64,
+      imageType
+    });
     return res.status(201).json(success(created));
   } catch (err) { return next(err); }
 }
@@ -30,8 +45,20 @@ async function createEmployeeHandler(req, res, next) {
 async function updateEmployeeHandler(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const { name, position, department, salary } = req.body;
-    const updated = await updateEmployee(id, { name, position, department, salary });
+    const { name, position, department, salary, image } = req.body;
+    
+    // Extract image data - handle explicit null values
+    const imageBase64 = image?.data !== undefined ? image.data : null;
+    const imageType = image?.type !== undefined ? image.type : null;
+    
+    const updated = await updateEmployee(id, { 
+      name, 
+      position, 
+      department, 
+      salary,
+      imageBase64,
+      imageType
+    });
     if (!updated) return res.status(404).json({ error: 'Not found' });
     return res.json(success(updated));
   } catch (err) { return next(err); }
